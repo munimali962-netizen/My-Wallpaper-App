@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wallpaper App</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        /* Loading spinner ke liye custom CSS */
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3b82f6;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        /* Fullscreen modal style */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.9);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal.open {
+            display: flex;
+        }
+        .modal-content {
+            position: relative;
+            max-width: 90%;
+            max-height: 90%;
+        }
+        .modal-image {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+        .close-btn {
+            position: absolute;
+            top: 1rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            color: #fff;
+            border: none;
+            border-radius: 50%;
+            width: 2.5rem;
+            height: 2.5rem;
+            font-size: 1.5rem;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: background 0.2s;
+        }
+        .close-btn:hover {
+            background: rgba(255, 255, 255, 0.4);
+        }
+        .copy-btn {
+            position: absolute;
+            bottom: 1rem;
+            left: 50%;
+            transform: translate(-50%);
+            background: rgba(255, 255, 255, 0.2);
+            color: #fff;
+            border: none;
+            border-radius: 0.5rem;
+            padding: 0.5rem 1rem;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: none;
+        }
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.4);
+        }
+        .download-btn {
+            position: absolute;
+            bottom: 1rem;
+            left: 50%;
+            transform: translate(-50%);
+            background: #3b82f6;
+            color: #fff;
+            font-weight: bold;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: none;
+        }
+        .download-btn:hover {
+            background: #2563eb;
+        }
+        /* Custom message box */
+        .message-box {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: #333;
+            color: white;
+            padding: 1rem 2rem;
+            border-radius: 0.5rem;
+            z-index: 2000;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+            display: none;
+            font-size: 1rem;
+            text-align: center;
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-6 md:p-8">
+
+    <!-- Main Container -->
+    <div class="container mx-auto max-w-6xl bg-white p-6 md:p-8 rounded-xl shadow-lg">
+        <h1 class="text-3xl sm:text-4xl font-bold text-gray-800 text-center mb-2">Cool Wallpapers</h1>
+        <p class="text-gray-500 text-center mb-6 text-sm sm:text-base">Apne pasandeeda wallpapers khojein aur download karein!</p>
+
+        <!-- Search Bar -->
+        <div class="flex flex-col sm:flex-row gap-4 mb-8">
+            <input type="text" id="searchInput" placeholder="Search karein... (e.g., mountains, space, cars)" class="w-full sm:w-3/4 px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow">
+            <button id="searchButton" class="w-full sm:w-1/4 bg-blue-600 text-white font-semibold py-3 rounded-lg shadow-md hover:bg-blue-700 transition-colors">
+                Search
+            </button>
+        </div>
+
+        <!-- Wallpaper Gallery -->
+        <div id="galleryContainer" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+            <!-- Loading spinner -->
+            <div id="loadingSpinner" class="hidden col-span-full flex justify-center items-center">
+               <div class="loader"></div>
+            </div>
+            
+            <!-- Default wallpapers yahan aayenge -->
+        </div>
+
+        <!-- No results message -->
+        <div id="noResults" class="hidden text-center text-gray-500 mt-8">
+            <p>Koi image nahi mili. Kripya alag shabd ka upyog karein.</p>
+        </div>
+
+        <!-- Scroll Sentinel for Infinite Scrolling -->
+        <div id="scrollSentinel" class="h-1 bg-transparent"></div>
+    </div>
+
+    <!-- Fullscreen Modal -->
+    <div id="modal" class="modal">
+        <div class="modal-content">
+            <button id="closeBtn" class="close-btn">&times;</button>
+            <img id="modalImage" class="modal-image" src="" alt="Fullscreen Wallpaper">
+            <a id="modalDownloadBtn" class="download-btn" href="" download>Download</a>
+        </div>
+    </div>
+
+    <!-- Custom message box -->
+    <div id="messageBox" class="message-box"></div>
+
+    <!-- JavaScript logic -->
+    <script>
+        // DOM elements ko select karein
+        const searchInput = document.getElementById('searchInput');
+        const searchButton = document.getElementById('searchButton');
+        const galleryContainer = document.getElementById('galleryContainer');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const noResults = document.getElementById('noResults');
+        const modal = document.getElementById('modal');
+        const modalImage = document.getElementById('modalImage');
+        const closeBtn = document.getElementById('closeBtn');
+        const modalDownloadBtn = document.getElementById('modalDownloadBtn');
+        const messageBox = document.getElementById('messageBox');
+        const scrollSentinel = document.getElementById('scrollSentinel');
+
+        // Global variables
+        let currentPage = 1;
+        let currentQuery = 'minimal';
+        let isFetching = false;
+        let intersectionObserver;
+
+        // Unsplash API key
+        // Note: API key ko quotes ke andar daalein, brackets (<>) nahi.
+        const UNSPLASH_ACCESS_KEY = 'W6S8gDRRDiRg1ntQVDnrJdgTKZYN_9Wb2_1HDADgH3Q';
+
+        // Function to show a custom message box
+        function showMessage(message, duration = 2000) {
+            messageBox.textContent = message;
+            messageBox.style.display = 'block';
+            setTimeout(() => {
+                messageBox.style.display = 'none';
+            }, duration);
+        }
+
+        // Images fetch karne ka function
+        const fetchImages = async (query, page) => {
+            if (isFetching) return;
+            isFetching = true;
+            loadingSpinner.classList.remove('hidden');
+            noResults.classList.add('hidden');
+
+            // Agar API key nahi hai to user ko alert dein
+            if (UNSPLASH_ACCESS_KEY === '<PASTE_YOUR_KEY_HERE>') {
+                loadingSpinner.classList.add('hidden');
+                galleryContainer.innerHTML = `<div class="col-span-full text-center text-red-500 p-4 rounded-lg bg-red-100">
+                    <b>Error:</b> API key missing. Kripya code mein "YOUR_API_KEY_HERE" ko apni Unsplash key se badlein.</p>
+                </div>`;
+                isFetching = false;
+                return;
+            }
+
+            // Unsplash API endpoint
+            const url = `https://api.unsplash.com/photos/random?count=30&query=${encodeURIComponent(query)}&client_id=${UNSPLASH_ACCESS_KEY}`;
+
+            try {
+                const response = await fetch(url);
+                if (!response.ok) {
+                    throw new Error(`API error: ${response.statusText}`);
+                }
+                const data = await response.json();
+
+                if (data.length === 0 && page === 1) {
+                    noResults.classList.remove('hidden');
+                } else {
+                    data.forEach(photo => {
+                        // Har image ke liye card banayein
+                        const imageCard = document.createElement('div');
+                        imageCard.className = 'relative group cursor-pointer overflow-hidden rounded-lg shadow-md hover:shadow-xl transition-shadow aspect-[2/3]';
+                        
+                        // Image dikhayein
+                        const image = document.createElement('img');
+                        image.src = photo.urls.small;
+                        image.alt = photo.alt_description || 'Wallpaper image';
+                        image.className = 'w-full h-full object-cover transition-transform duration-300 group-hover:scale-105';
+                        imageCard.appendChild(image);
+                        
+                        // Download button
+                        const downloadButton = document.createElement('a');
+                        downloadButton.href = photo.urls.full;
+                        downloadButton.download = `wallpaper-${photo.id}.jpg`;
+                        downloadButton.target = '_blank';
+                        downloadButton.className = 'absolute bottom-2 left-1/2 -translate-x-1/2 bg-blue-600 text-white font-semibold py-2 px-4 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300';
+                        downloadButton.textContent = 'Download';
+                        imageCard.appendChild(downloadButton);
+
+                        galleryContainer.appendChild(imageCard);
+
+                        // Event listener to open modal on click
+                        imageCard.addEventListener('click', () => {
+                            modalImage.src = photo.urls.full;
+                            modalDownloadBtn.href = photo.urls.full;
+                            modal.classList.add('open');
+                            document.body.style.overflow = 'hidden';
+                        });
+                    });
+                }
+            } catch (error) {
+                console.error("Error fetching images:", error);
+                if (page === 1) {
+                    galleryContainer.innerHTML = `<div class="col-span-full text-center text-red-500 mt-4">Data laane mein ek galti hui. Kripya dobara prayas karein.</div>`;
+                }
+            } finally {
+                loadingSpinner.classList.add('hidden');
+                isFetching = false;
+            }
+        };
+
+        // Fullscreen modal ko band karne ka event listener
+        closeBtn.addEventListener('click', () => {
+            modal.classList.remove('open');
+            document.body.style.overflow = 'auto';
+        });
+
+        // Infinite scroll ke liye IntersectionObserver
+        const observerOptions = {
+            root: null, // viewport
+            rootMargin: '0px',
+            threshold: 1.0
+        };
+
+        intersectionObserver = new IntersectionObserver(entries => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    currentPage++;
+                    fetchImages(currentQuery, currentPage);
+                }
+            });
+        }, observerOptions);
+
+        // Default images load karein jab app chalu ho
+        window.onload = () => {
+            fetchImages(currentQuery, currentPage);
+            intersectionObserver.observe(scrollSentinel);
+        };
+
+        // Search button par click event listener
+        searchButton.addEventListener('click', () => {
+            galleryContainer.innerHTML = '';
+            currentPage = 1;
+            currentQuery = searchInput.value.trim() || 'random';
+            fetchImages(currentQuery, currentPage);
+        });
+        
+        // Input field par Enter key dabae par bhi search karein
+        searchInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') {
+                galleryContainer.innerHTML = '';
+                currentPage = 1;
+                currentQuery = searchInput.value.trim() || 'random';
+                fetchImages(currentQuery, currentPage);
+            }
+        });
+    </script>
+</body>
+</html>
